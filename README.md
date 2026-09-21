@@ -1,5 +1,7 @@
 # Production-style ML-сервис оценки недвижимости
 
+[Портфолио автора](https://github.com/matevosovp) · [Другие ML-проекты](https://github.com/matevosovp/matevosovp/blob/main/projects/README.md)
+
 [![Service checks](https://github.com/matevosovp/ML-model_deployment_in_a_cloud_infrastructure/actions/workflows/service-checks.yml/badge.svg)](https://github.com/matevosovp/ML-model_deployment_in_a_cloud_infrastructure/actions/workflows/service-checks.yml)
 
 FastAPI-сервис для online-предсказания стоимости недвижимости с контейнеризацией и готовым observability-контуром: Prometheus собирает метрики, а Grafana автоматически подключает datasource и dashboard.
@@ -80,10 +82,10 @@ python load_test.py --requests 10 --delay 0.25
 
 Сервис разделяет метрики по слоям:
 
-- `http_requests_total` и `http_request_duration_seconds` — HTTP-контур;
-- `predict_latency_seconds` — чистое время model inference;
-- `model_predictions_total` — успешные предсказания;
-- `process_cpu_seconds_total` и `process_resident_memory_bytes` — runtime process.
+- `http_requests_total` и `http_request_duration_seconds` - HTTP-контур;
+- `predict_latency_seconds` - чистое время model inference;
+- `model_predictions_total` - успешные предсказания;
+- `process_cpu_seconds_total` и `process_resident_memory_bytes` - runtime process.
 
 Dashboard показывает CPU rate, p95 latency, error rate, RPS и суммарное число запросов. PromQL-запросы, интерпретация и рекомендуемые алерты описаны в [Monitoring.md](Monitoring.md).
 
