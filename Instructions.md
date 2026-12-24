@@ -17,7 +17,7 @@ cp .env.example .env
 
 Перед запуском:
 
-- проверьте `MODEL_PATH` и `MODEL_FILENAME`;
+- по умолчанию `MODEL_FILENAME` указывает на модель из `services/models`. Задайте `MODEL_PATH` только для другого пути, доступного в среде запуска.
 - обязательно замените `GRAFANA_PASS`;
 - не добавляйте `.env` в Git.
 

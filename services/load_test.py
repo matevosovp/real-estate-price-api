@@ -50,6 +50,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Send valid prediction requests to the ML service")
     parser.add_argument("--url", default="http://127.0.0.1:8002/predict")
     parser.add_argument("--requests", type=int, default=40)
+    parser.add_argument("--warmup", type=int, default=0)
     parser.add_argument("--delay", type=float, default=0.25)
     parser.add_argument("--timeout", type=float, default=10.0)
     args = parser.parse_args()
@@ -57,13 +58,24 @@ def main() -> None:
     if args.requests < 1:
         raise SystemExit("--requests must be positive")
 
+    if args.warmup < 0 or args.delay < 0 or args.timeout <= 0:
+        raise SystemExit("Expected non-negative warmup and delay, and positive timeout")
+
     latencies: list[float] = []
     failures = 0
 
     with requests.Session() as session:
+        # Warm the same HTTP connection and fail fast if the endpoint is unavailable.
+        for index in range(args.warmup):
+            response = session.post(
+                args.url, json={"user_id": index + 1, "features": DEFAULT_FEATURES},
+                timeout=args.timeout,
+            )
+            response.raise_for_status()
+
         for index in range(args.requests):
             payload = {
-                "user_id": index + 1,
+                "user_id": args.warmup + index + 1,
                 "features": DEFAULT_FEATURES,
             }
             started = time.perf_counter()
@@ -78,7 +90,7 @@ def main() -> None:
                 failures += 1
                 print(f"{index + 1:03d} failed: {exc}")
 
-            if index + 1 < args.requests:
+            if args.delay and index + 1 < args.requests:
                 time.sleep(args.delay)
 
     if latencies:

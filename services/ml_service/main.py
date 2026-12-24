@@ -7,7 +7,7 @@ from typing import Any, Dict, Union
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Body
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 import joblib
 from catboost import CatBoostRegressor
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -50,7 +50,7 @@ def load_model(model_path: Path) -> Any:
 
 class PredictRequest(BaseModel):
     user_id: int = Field(..., examples=[123])
-    features: Dict[str, Union[float, int, str, bool]] = Field(
+    features: Dict[str, FiniteFloat] = Field(
         ...,
         examples=[
             {
@@ -190,9 +190,6 @@ def predict(
     model = getattr(app.state, "model", None)
     if model is None:
         raise HTTPException(status_code=500, detail="Model is not loaded")
-
-    if not req.features:
-        raise HTTPException(status_code=400, detail="features must be non-empty")
 
     missing = [c for c in REQUIRED_FEATURES if c not in req.features]
     extra = [c for c in req.features.keys() if c not in REQUIRED_FEATURES]

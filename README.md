@@ -1,22 +1,14 @@
-# Production-style ML-сервис оценки недвижимости
+# Сервис оценки стоимости квартир
 
 [Портфолио автора](https://github.com/matevosovp) · [Другие ML-проекты](https://github.com/matevosovp/matevosovp/blob/main/projects/README.md)
 
-[![Service checks](https://github.com/matevosovp/ML-model_deployment_in_a_cloud_infrastructure/actions/workflows/service-checks.yml/badge.svg)](https://github.com/matevosovp/ML-model_deployment_in_a_cloud_infrastructure/actions/workflows/service-checks.yml)
+[![Service checks](https://github.com/matevosovp/real-estate-price-api/actions/workflows/service-checks.yml/badge.svg)](https://github.com/matevosovp/real-estate-price-api/actions/workflows/service-checks.yml)
 
-FastAPI-сервис для online-предсказания стоимости недвижимости с контейнеризацией и готовым observability-контуром: Prometheus собирает метрики, а Grafana автоматически подключает datasource и dashboard.
+[1. Данные и базовая модель](https://github.com/matevosovp/Airflow-project) · [2. Эксперименты в MLflow](https://github.com/matevosovp/Mlflow-project) · [3. API](https://github.com/matevosovp/real-estate-price-api) · [Дашборд Grafana](https://github.com/matevosovp/real-estate-price-api/blob/main/dashboard.jpg)
 
-## Коротко о проекте
+Сервис принимает 29 признаков квартиры и возвращает прогноз стоимости. FastAPI проверяет входные данные. Prometheus собирает метрики запросов, а Grafana показывает задержки и ошибки.
 
-- строгий HTTP-контракт входных признаков через Pydantic;
-- загрузка `.pkl`, `.joblib` и нативных CatBoost `.cbm` моделей;
-- readiness endpoint и явная проверка загрузки модели;
-- отдельные метрики HTTP latency и времени `model.predict`;
-- непривилегированный пользователь внутри Docker-контейнера;
-- Docker Compose с закреплёнными версиями Prometheus и Grafana;
-- автоматический provisioning Grafana datasource и dashboard;
-- валидный конфигурируемый load-test с mean, p50 и p95;
-- секреты вынесены из Git в локальный `.env`.
+В локальном замере сервис успешно обработал **100 из 100 запросов**. Медианное время ответа составило 2,38 мс, p95 составил 3,35 мс. [Условия замера](#проверка-времени-ответа).
 
 ## Архитектура
 
@@ -43,17 +35,43 @@ Serialized regression model
 | `GET` | `/metrics` | Prometheus-compatible метрики |
 | `GET` | `/docs` | Swagger UI |
 
-`POST /predict` принимает `user_id` и словарь признаков. Сервис отклоняет отсутствующие и лишние признаки до обращения к модели, поэтому нарушение feature contract возвращается как понятная ошибка 422.
+В `POST /predict` передаются `user_id` и словарь числовых признаков. Если пропущен обязательный признак, передан лишний ключ или значение нельзя привести к конечному числу, сервис возвращает HTTP 422.
 
-Эталонный payload находится в [`services/load_test.py`](services/load_test.py).
+### Пример запроса
+
+После запуска через Docker Compose выполните из корня репозитория
+
+```bash
+curl --fail -H "Content-Type: application/json" --data-binary @examples/request.json http://127.0.0.1:8002/predict
+```
+
+Для [этого запроса](examples/request.json) модель `Sprint2_cb.pkl` вернула [ответ](examples/response.json)
+
+```json
+{"user_id": 1, "prediction": 18429776.981288545}
+```
+
+## Проверка времени ответа
+
+[Локальный замер](examples/benchmark.json) проводился в Windows 11 на Intel Core i7-13700K с 32 ГБ памяти. Uvicorn работал в одном процессе без Docker. Клиент отправил 10 запросов для прогрева и ещё 100 последовательно без пауз через одно HTTP-соединение. Измерялось время на стороне клиента. Под параллельной нагрузкой задержки могут отличаться.
+
+| Успешные запросы | Среднее | p50 | p95 |
+|---:|---:|---:|---:|
+| 100 из 100 | 2,52 мс | 2,38 мс | 3,35 мс |
+
+Для повторения запустите [локальный сервис](Instructions.md#1-локальный-fastapi) на порту 8000 и выполните из корня в том же окружении
+
+```bash
+python services/load_test.py --url http://127.0.0.1:8000/predict --requests 100 --warmup 10 --delay 0
+```
 
 ## Быстрый старт
 
 Требуются Docker и Docker Compose.
 
 ```bash
-git clone https://github.com/matevosovp/ML-model_deployment_in_a_cloud_infrastructure.git
-cd ML-model_deployment_in_a_cloud_infrastructure/services
+git clone https://github.com/matevosovp/real-estate-price-api.git
+cd real-estate-price-api/services
 
 cp .env.example .env
 # обязательно замените GRAFANA_PASS
@@ -127,20 +145,14 @@ Dashboard показывает CPU rate, p95 latency, error rate, RPS и сум�
 
 ## Автоматические проверки
 
-GitHub Actions выполняет:
+GitHub Actions проверяет форматы запроса и ответа, обработку некорректных признаков и исключение прогрева из метрик. Тесты используют подмену модели. Реальный пример выше получен отдельным HTTP-запросом.
 
-- установку и проверку совместимости runtime dependencies;
-- компиляцию Python-кода и smoke-import FastAPI application;
-- синтаксическую проверку shell scripts;
-- проверку `dashboard.json`;
-- валидацию итогового Docker Compose config.
+```bash
+PYTHONPATH=services python -m unittest discover -s tests
+```
 
 ## Ограничения
 
-- model artifact поставляется вместе с учебным проектом; отдельный model registry не подключён;
-- feature contract зафиксирован в коде и должен обновляться синхронно с новой моделью;
-- нет аутентификации и rate limiting;
-- online drift и бизнес-качество пока не измеряются;
-- Compose-конфигурация предназначена для локальной демонстрации, а не публичного production.
+Модель поставляется вместе с сервисом. Версия из MLflow с 33 признаками требует адаптации входной схемы. Метрики качества из MLflow к этому файлу модели не относятся.
 
-Эксперименты и Model Registry для этой модели показаны в связанном [MLflow-проекте](https://github.com/matevosovp/Mlflow-project).
+Конфигурация рассчитана на локальный запуск. В сервисе нет аутентификации, ограничения частоты запросов и мониторинга качества прогнозов на новых данных.

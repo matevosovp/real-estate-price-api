@@ -1,0 +1,24 @@
+{
+  "requests": 100,
+  "warmup": 10,
+  "success": 100,
+  "workers": 1,
+  "concurrency": 1,
+  "python": "3.11.9",
+  "versions": {
+    "uvicorn": "0.32.0",
+    "requests": "2.32.3",
+    "catboost": "1.2.2",
+    "fastapi": "0.115.5"
+  },
+  "mean_ms": 2.5195199996232986,
+  "p50_ms": 2.3811999708414078,
+  "p95_ms": 3.3493000082671642,
+  "os": "Windows 11",
+  "cpu": "Intel Core i7-13700K",
+  "ram_gb": 32,
+  "transport": "HTTP loopback, one requests.Session",
+  "delay_seconds": 0,
+  "model": "Sprint2_cb.pkl",
+  "invalid_request_status": 422
+}
